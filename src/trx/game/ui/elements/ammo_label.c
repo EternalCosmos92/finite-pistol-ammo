@@ -30,7 +30,8 @@ bool UI_AmmoLabel(void)
 
         switch (lara->gun_type) {
         case LGT_PISTOLS:
-            return false;
+            ammo = lara->pistol_ammo.ammo;
+            break;
         case LGT_SHOTGUN:
             ammo = lara->shotgun_ammo.ammo / Gun_GetAmmoClipCount(LGT_SHOTGUN);
             if (use_icon) {

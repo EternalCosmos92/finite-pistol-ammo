@@ -84,6 +84,7 @@ static void M_ResumeInfo_AddAmmo(
 {
     switch (gun_type) {
         // clang-format off
+    case LGT_PISTOLS:      resume->pistol_ammo += ammo_qty; break;
     case LGT_MAGNUMS:      resume->magnum_ammo += ammo_qty; break;
     case LGT_AUTOS:        resume->autos_ammo += ammo_qty; break;
     case LGT_DESERT_EAGLE: resume->desert_eagle_ammo += ammo_qty; break;
@@ -328,13 +329,6 @@ void GF_InventoryModifier_ApplyToResumeInfo(const GF_LEVEL *const level)
         resume->gun_status = LGS_ARMLESS;
     }
 
-    if (!resume->flags.has_pistols && m_Add2InvItems[O_PISTOL_ITEM]) {
-        resume->flags.has_pistols = true;
-        if (resume->equipped_gun_type == LGT_UNARMED) {
-            resume->equipped_gun_type = LGT_PISTOLS;
-        }
-    }
-
     if (m_RemoveAmmo) {
         resume->pistol_ammo = 0;
         resume->magnum_ammo = 0;
@@ -377,7 +371,12 @@ void GF_InventoryModifier_ApplyToResumeInfo(const GF_LEVEL *const level)
         M_ModifyResumeInfo_Item(resume, O_BINOCULARS_ITEM);
     }
 
+    const bool had_pistols = resume->flags.has_pistols;
     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_PISTOLS);
+    if (!had_pistols && resume->flags.has_pistols
+        && resume->equipped_gun_type == LGT_UNARMED) {
+        resume->equipped_gun_type = LGT_PISTOLS;
+    }
     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_MAGNUMS);
     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_AUTOS);
     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_DESERT_EAGLE);
@@ -406,13 +405,7 @@ void GF_InventoryModifier_Apply(
     // GF_InventoryModifier_ApplyToResumeInfo and Lara_InitialiseInventory.
 
     if (type == GF_INV_SECRET) {
-        if (m_Add2InvItems[O_PISTOL_ITEM]) {
-            Inv_AddItem(O_PISTOL_ITEM);
-            if (resume->equipped_gun_type == LGT_UNARMED) {
-                resume->equipped_gun_type = LGT_PISTOLS;
-            }
-        }
-
+        M_ModifyInventory_GunOrAmmo(type, LGT_PISTOLS);
         M_ModifyInventory_GunOrAmmo(type, LGT_MAGNUMS);
         M_ModifyInventory_GunOrAmmo(type, LGT_AUTOS);
         M_ModifyInventory_GunOrAmmo(type, LGT_DESERT_EAGLE);

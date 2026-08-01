@@ -86,6 +86,7 @@ Linux release:
     just trx-build-linux release
 
 Existing-save note
+
 ------------------
 New games start at 30 bullets. Existing saves preserve the pistol-ammo value
 already stored in the save. Therefore, an old save containing the previous

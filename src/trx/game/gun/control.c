@@ -332,6 +332,23 @@ static void M_RequestCombatCamera(void)
     }
 }
 
+static bool M_HasAmmo(const LARA_GUN_TYPE gun_type)
+{
+    if (Game_IsBonusFlagSet(GBF_NGPLUS)) {
+        return true;
+    }
+
+    const AMMO_INFO *const ammo = Gun_GetAmmoInfo(gun_type);
+    return ammo != nullptr && ammo->ammo > 0;
+}
+
+static LARA_GUN_TYPE M_GetFallbackGunType(void)
+{
+    return Inv_RequestItem(O_PISTOL_ITEM) && M_HasAmmo(LGT_PISTOLS)
+        ? LGT_PISTOLS
+        : LGT_UNARMED;
+}
+
 void Gun_Control(void)
 {
     LARA_INFO *const lara = Lara_GetLaraInfo();
@@ -437,7 +454,10 @@ void Gun_Control(void)
         break;
 
     case LGS_READY:
-        const bool is_firing = lara->pistol_ammo.ammo != 0 && g_Input.action;
+        const AMMO_INFO *const current_ammo = Gun_GetAmmoInfo(lara->gun_type);
+        const bool is_firing =
+            g_Input.action && current_ammo != nullptr
+            && (current_ammo->ammo > 0 || Game_IsBonusFlagSet(GBF_NGPLUS));
         Lara_Skin_SetCombatFace(is_firing);
         M_RequestCombatCamera();
 
@@ -445,13 +465,12 @@ void Gun_Control(void)
             AMMO_INFO *const ammo = Gun_GetAmmoInfo(lara->gun_type);
             ASSERT(ammo != nullptr);
 
-            if (ammo->ammo <= 0) {
+            if (ammo->ammo <= 0 && !Game_IsBonusFlagSet(GBF_NGPLUS)) {
                 ammo->ammo = 0;
                 if (g_TRVersion >= 2) {
                     Sound_Effect(SFX_CLICK, &lara_item->pos, SPM_NORMAL);
                 }
-                lara->request_gun_type =
-                    Inv_RequestItem(O_PISTOL_ITEM) ? LGT_PISTOLS : LGT_UNARMED;
+                lara->request_gun_type = M_GetFallbackGunType();
                 break;
             }
         }
@@ -508,22 +527,26 @@ int32_t Gun_FireWeapon(
     AMMO_INFO *const ammo = Gun_GetAmmoInfo(weapon_type);
     ASSERT(ammo != nullptr);
 
-    if (ammo == &lara->pistol_ammo || Game_IsBonusFlagSet(GBF_NGPLUS)) {
+    const bool is_mounted_weapon = weapon_type == LGT_SKIDOO;
+    if (Game_IsBonusFlagSet(GBF_NGPLUS) && !is_mounted_weapon) {
         ammo->ammo = 1000;
     }
-    if (ammo->ammo <= 0) {
-        ammo->ammo = 0;
-        if (g_TRVersion == 1) {
-            Sound_Effect(SFX_LARA_EMPTY, &src->pos, SPM_NORMAL);
-            if (Inv_RequestItem(O_PISTOL_ITEM)) {
-                lara->request_gun_type = LGT_PISTOLS;
-            } else {
-                lara->gun_status = LGS_UNDRAW;
+    if (!is_mounted_weapon) {
+        if (ammo->ammo <= 0) {
+            ammo->ammo = 0;
+            if (g_TRVersion == 1) {
+                Sound_Effect(SFX_LARA_EMPTY, &src->pos, SPM_NORMAL);
+                const LARA_GUN_TYPE fallback_gun = M_GetFallbackGunType();
+                if (fallback_gun != LGT_UNARMED) {
+                    lara->request_gun_type = fallback_gun;
+                } else {
+                    lara->gun_status = LGS_UNDRAW;
+                }
             }
+            return 0;
         }
-        return 0;
+        ammo->ammo--;
     }
-    ammo->ammo--;
     Stats_AddAmmoUsed();
     lara->has_fired = true;
 

@@ -202,8 +202,13 @@ void Lara_InitialiseInventory(const GF_LEVEL *const level)
 
         if (resume->flags.has_pistols) {
             Inv_AddItem(O_PISTOL_ITEM);
+        } else {
+            Inv_AddItemNTimes(
+                O_PISTOL_AMMO_ITEM,
+                resume->pistol_ammo
+                    / Gun_GetAmmoPickupQuantity(LGT_PISTOLS));
         }
-        lara_info->pistol_ammo.ammo = 1000;
+        lara_info->pistol_ammo.ammo = resume->pistol_ammo;
 
         if (resume->flags.has_magnums) {
             Inv_AddItem(O_MAGNUM_ITEM);

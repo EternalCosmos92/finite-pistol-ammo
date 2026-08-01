@@ -35,8 +35,8 @@
         "gun_height": 650,
         "damage": 1,
         "ammo": {
-            "initial_qty": 32,
-            "pickup_qty": 32,
+            "initial_qty": 30,
+            "pickup_qty": 30,
             "inventory_qty": 2,
         },
         "target_dist": 8.0,

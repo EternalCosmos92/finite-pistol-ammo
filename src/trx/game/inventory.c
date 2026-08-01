@@ -277,12 +277,9 @@ bool Inv_AddItem(const OBJECT_ID object_id)
         }
     }
 
-    // Pistols
+    // Pistols use the same finite-ammo setup as the other guns.
     if (inv_object_id == O_PISTOL_OPTION) {
-        Inv_InsertItem(InvRing_GetByObjectID(O_PISTOL_OPTION));
-        if (lara->last_gun_type == LGT_UNARMED) {
-            lara->last_gun_type = LGT_PISTOLS;
-        }
+        M_AddGun(LGT_PISTOLS);
         return true;
     }
 

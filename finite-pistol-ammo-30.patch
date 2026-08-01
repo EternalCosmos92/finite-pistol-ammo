@@ -1,0 +1,313 @@
+diff --git a/data/trx/ship/games/tr1/weapons.json5 b/data/trx/ship/games/tr1/weapons.json5
+index e460a24..73f0a4c 100644
+--- a/data/trx/ship/games/tr1/weapons.json5
++++ b/data/trx/ship/games/tr1/weapons.json5
+@@ -36,8 +36,8 @@
+         "gun_height": 650,
+         "damage": 1,
+         "ammo": {
+-            "initial_qty": 32,
+-            "pickup_qty": 32,
++            "initial_qty": 30,
++            "pickup_qty": 30,
+             "inventory_qty": 2,
+         },
+         "target_dist": 8.0,
+diff --git a/data/trx/ship/games/tr2/weapons.json5 b/data/trx/ship/games/tr2/weapons.json5
+index 9fa74e0..6c1fa32 100644
+--- a/data/trx/ship/games/tr2/weapons.json5
++++ b/data/trx/ship/games/tr2/weapons.json5
+@@ -35,8 +35,8 @@
+         "gun_height": 650,
+         "damage": 1,
+         "ammo": {
+-            "initial_qty": 32,
+-            "pickup_qty": 32,
++            "initial_qty": 30,
++            "pickup_qty": 30,
+             "inventory_qty": 2,
+         },
+         "target_dist": 8.0,
+diff --git a/data/trx/ship/games/tr3/weapons.json5 b/data/trx/ship/games/tr3/weapons.json5
+index 78afed8..9afa39e 100644
+--- a/data/trx/ship/games/tr3/weapons.json5
++++ b/data/trx/ship/games/tr3/weapons.json5
+@@ -26,8 +26,8 @@
+         "gun_height": 650,
+         "damage": 1,
+         "ammo": {
+-            "initial_qty": 32,
+-            "pickup_qty": 32,
++            "initial_qty": 30,
++            "pickup_qty": 30,
+             "inventory_qty": 2,
+         },
+         "target_dist": 8.0,
+diff --git a/data/trx/ship/games/tr4/weapons.json5 b/data/trx/ship/games/tr4/weapons.json5
+index 51f331a..44acbec 100644
+--- a/data/trx/ship/games/tr4/weapons.json5
++++ b/data/trx/ship/games/tr4/weapons.json5
+@@ -26,8 +26,8 @@
+         "gun_height": 650,
+         "damage": 1,
+         "ammo": {
+-            "initial_qty": 32,
+-            "pickup_qty": 32,
++            "initial_qty": 30,
++            "pickup_qty": 30,
+             "inventory_qty": 2,
+         },
+         "target_dist": 8.0,
+diff --git a/src/trx/game/game_flow/inventory.c b/src/trx/game/game_flow/inventory.c
+index c2bbf72..cf4e379 100644
+--- a/src/trx/game/game_flow/inventory.c
++++ b/src/trx/game/game_flow/inventory.c
+@@ -84,6 +84,7 @@ static void M_ResumeInfo_AddAmmo(
+ {
+     switch (gun_type) {
+         // clang-format off
++    case LGT_PISTOLS:      resume->pistol_ammo += ammo_qty; break;
+     case LGT_MAGNUMS:      resume->magnum_ammo += ammo_qty; break;
+     case LGT_AUTOS:        resume->autos_ammo += ammo_qty; break;
+     case LGT_DESERT_EAGLE: resume->desert_eagle_ammo += ammo_qty; break;
+@@ -328,13 +329,6 @@ void GF_InventoryModifier_ApplyToResumeInfo(const GF_LEVEL *const level)
+         resume->gun_status = LGS_ARMLESS;
+     }
+ 
+-    if (!resume->flags.has_pistols && m_Add2InvItems[O_PISTOL_ITEM]) {
+-        resume->flags.has_pistols = true;
+-        if (resume->equipped_gun_type == LGT_UNARMED) {
+-            resume->equipped_gun_type = LGT_PISTOLS;
+-        }
+-    }
+-
+     if (m_RemoveAmmo) {
+         resume->pistol_ammo = 0;
+         resume->magnum_ammo = 0;
+@@ -377,7 +371,12 @@ void GF_InventoryModifier_ApplyToResumeInfo(const GF_LEVEL *const level)
+         M_ModifyResumeInfo_Item(resume, O_BINOCULARS_ITEM);
+     }
+ 
++    const bool had_pistols = resume->flags.has_pistols;
+     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_PISTOLS);
++    if (!had_pistols && resume->flags.has_pistols
++        && resume->equipped_gun_type == LGT_UNARMED) {
++        resume->equipped_gun_type = LGT_PISTOLS;
++    }
+     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_MAGNUMS);
+     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_AUTOS);
+     M_ModifyResumeInfo_GunOrAmmo(resume, LGT_DESERT_EAGLE);
+@@ -406,13 +405,7 @@ void GF_InventoryModifier_Apply(
+     // GF_InventoryModifier_ApplyToResumeInfo and Lara_InitialiseInventory.
+ 
+     if (type == GF_INV_SECRET) {
+-        if (m_Add2InvItems[O_PISTOL_ITEM]) {
+-            Inv_AddItem(O_PISTOL_ITEM);
+-            if (resume->equipped_gun_type == LGT_UNARMED) {
+-                resume->equipped_gun_type = LGT_PISTOLS;
+-            }
+-        }
+-
++        M_ModifyInventory_GunOrAmmo(type, LGT_PISTOLS);
+         M_ModifyInventory_GunOrAmmo(type, LGT_MAGNUMS);
+         M_ModifyInventory_GunOrAmmo(type, LGT_AUTOS);
+         M_ModifyInventory_GunOrAmmo(type, LGT_DESERT_EAGLE);
+diff --git a/src/trx/game/gun/control.c b/src/trx/game/gun/control.c
+index d630710..484ade9 100644
+--- a/src/trx/game/gun/control.c
++++ b/src/trx/game/gun/control.c
+@@ -332,6 +332,23 @@ static void M_RequestCombatCamera(void)
+     }
+ }
+ 
++static bool M_HasAmmo(const LARA_GUN_TYPE gun_type)
++{
++    if (Game_IsBonusFlagSet(GBF_NGPLUS)) {
++        return true;
++    }
++
++    const AMMO_INFO *const ammo = Gun_GetAmmoInfo(gun_type);
++    return ammo != nullptr && ammo->ammo > 0;
++}
++
++static LARA_GUN_TYPE M_GetFallbackGunType(void)
++{
++    return Inv_RequestItem(O_PISTOL_ITEM) && M_HasAmmo(LGT_PISTOLS)
++        ? LGT_PISTOLS
++        : LGT_UNARMED;
++}
++
+ void Gun_Control(void)
+ {
+     LARA_INFO *const lara = Lara_GetLaraInfo();
+@@ -437,7 +454,10 @@ void Gun_Control(void)
+         break;
+ 
+     case LGS_READY:
+-        const bool is_firing = lara->pistol_ammo.ammo != 0 && g_Input.action;
++        const AMMO_INFO *const current_ammo = Gun_GetAmmoInfo(lara->gun_type);
++        const bool is_firing =
++            g_Input.action && current_ammo != nullptr
++            && (current_ammo->ammo > 0 || Game_IsBonusFlagSet(GBF_NGPLUS));
+         Lara_Skin_SetCombatFace(is_firing);
+         M_RequestCombatCamera();
+ 
+@@ -445,13 +465,12 @@ void Gun_Control(void)
+             AMMO_INFO *const ammo = Gun_GetAmmoInfo(lara->gun_type);
+             ASSERT(ammo != nullptr);
+ 
+-            if (ammo->ammo <= 0) {
++            if (ammo->ammo <= 0 && !Game_IsBonusFlagSet(GBF_NGPLUS)) {
+                 ammo->ammo = 0;
+                 if (g_TRVersion >= 2) {
+                     Sound_Effect(SFX_CLICK, &lara_item->pos, SPM_NORMAL);
+                 }
+-                lara->request_gun_type =
+-                    Inv_RequestItem(O_PISTOL_ITEM) ? LGT_PISTOLS : LGT_UNARMED;
++                lara->request_gun_type = M_GetFallbackGunType();
+                 break;
+             }
+         }
+@@ -508,22 +527,26 @@ int32_t Gun_FireWeapon(
+     AMMO_INFO *const ammo = Gun_GetAmmoInfo(weapon_type);
+     ASSERT(ammo != nullptr);
+ 
+-    if (ammo == &lara->pistol_ammo || Game_IsBonusFlagSet(GBF_NGPLUS)) {
++    const bool is_mounted_weapon = weapon_type == LGT_SKIDOO;
++    if (Game_IsBonusFlagSet(GBF_NGPLUS) && !is_mounted_weapon) {
+         ammo->ammo = 1000;
+     }
+-    if (ammo->ammo <= 0) {
+-        ammo->ammo = 0;
+-        if (g_TRVersion == 1) {
+-            Sound_Effect(SFX_LARA_EMPTY, &src->pos, SPM_NORMAL);
+-            if (Inv_RequestItem(O_PISTOL_ITEM)) {
+-                lara->request_gun_type = LGT_PISTOLS;
+-            } else {
+-                lara->gun_status = LGS_UNDRAW;
++    if (!is_mounted_weapon) {
++        if (ammo->ammo <= 0) {
++            ammo->ammo = 0;
++            if (g_TRVersion == 1) {
++                Sound_Effect(SFX_LARA_EMPTY, &src->pos, SPM_NORMAL);
++                const LARA_GUN_TYPE fallback_gun = M_GetFallbackGunType();
++                if (fallback_gun != LGT_UNARMED) {
++                    lara->request_gun_type = fallback_gun;
++                } else {
++                    lara->gun_status = LGS_UNDRAW;
++                }
+             }
++            return 0;
+         }
+-        return 0;
++        ammo->ammo--;
+     }
+-    ammo->ammo--;
+     Stats_AddAmmoUsed();
+     lara->has_fired = true;
+ 
+diff --git a/src/trx/game/inventory.c b/src/trx/game/inventory.c
+index 1814dc3..0c95824 100644
+--- a/src/trx/game/inventory.c
++++ b/src/trx/game/inventory.c
+@@ -277,12 +277,9 @@ bool Inv_AddItem(const OBJECT_ID object_id)
+         }
+     }
+ 
+-    // Pistols
++    // Pistols use the same finite-ammo setup as the other guns.
+     if (inv_object_id == O_PISTOL_OPTION) {
+-        Inv_InsertItem(InvRing_GetByObjectID(O_PISTOL_OPTION));
+-        if (lara->last_gun_type == LGT_UNARMED) {
+-            lara->last_gun_type = LGT_PISTOLS;
+-        }
++        M_AddGun(LGT_PISTOLS);
+         return true;
+     }
+ 
+diff --git a/src/trx/game/inventory_ring/control.c b/src/trx/game/inventory_ring/control.c
+index 13b5e60..73c9efb 100644
+--- a/src/trx/game/inventory_ring/control.c
++++ b/src/trx/game/inventory_ring/control.c
+@@ -98,6 +98,9 @@ static void M_RingNotActive(
+     const int32_t qty = Inv_RequestItem(inv_item->object_id);
+ 
+     switch (inv_item->object_id) {
++    case O_PISTOL_OPTION:
++        M_ShowAmmoQuantity("%5d", lara->pistol_ammo.ammo);
++        break;
+     case O_SHOTGUN_OPTION:
+         M_ShowAmmoQuantity(
+             g_TRVersion == 1 ? "%5d \\{ammo shotgun}" : "%5d",
+@@ -135,6 +138,7 @@ static void M_RingNotActive(
+         M_ShowAmmoQuantity("%5d", lara->rocket_ammo.ammo);
+         break;
+ 
++    case O_PISTOL_AMMO_OPTION:
+     case O_SHOTGUN_AMMO_OPTION:
+     case O_MAGNUM_AMMO_OPTION:
+     case O_AUTOS_AMMO_OPTION:
+diff --git a/src/trx/game/lara/common.c b/src/trx/game/lara/common.c
+index 46d52bb..df83d63 100644
+--- a/src/trx/game/lara/common.c
++++ b/src/trx/game/lara/common.c
+@@ -202,8 +202,13 @@ void Lara_InitialiseInventory(const GF_LEVEL *const level)
+ 
+         if (resume->flags.has_pistols) {
+             Inv_AddItem(O_PISTOL_ITEM);
++        } else {
++            Inv_AddItemNTimes(
++                O_PISTOL_AMMO_ITEM,
++                resume->pistol_ammo
++                    / Gun_GetAmmoPickupQuantity(LGT_PISTOLS));
+         }
+-        lara_info->pistol_ammo.ammo = 1000;
++        lara_info->pistol_ammo.ammo = resume->pistol_ammo;
+ 
+         if (resume->flags.has_magnums) {
+             Inv_AddItem(O_MAGNUM_ITEM);
+diff --git a/src/trx/game/savegame/common.c b/src/trx/game/savegame/common.c
+index dec9078..de97483 100644
+--- a/src/trx/game/savegame/common.c
++++ b/src/trx/game/savegame/common.c
+@@ -465,7 +465,7 @@ void Savegame_Init(void)
+         resume_info->lara_hitpoints = LARA_MAX_HITPOINTS;
+         resume_info->flags.available = true;
+         resume_info->flags.has_pistols = true;
+-        resume_info->pistol_ammo = 1000;
++        resume_info->pistol_ammo = Gun_GetAmmoInitialQuantity(LGT_PISTOLS);
+         resume_info->gun_status = LGS_ARMLESS;
+         resume_info->equipped_gun_type = LGT_PISTOLS;
+         resume_info->holsters_gun_type = LGT_PISTOLS;
+@@ -683,7 +683,7 @@ void Savegame_PersistGameToCurrentInfo(const GF_LEVEL *const level)
+     resume->small_medipacks = Inv_RequestItem(O_SMALL_MEDIPACK_ITEM);
+     resume->large_medipacks = Inv_RequestItem(O_LARGE_MEDIPACK_ITEM);
+ 
+-    resume->pistol_ammo = 1000;
++    resume->pistol_ammo = lara->pistol_ammo.ammo;
+     resume->flags.has_pistols = Inv_RequestItem(O_PISTOL_ITEM) > 0;
+ 
+     resume->flags.has_shotgun = Inv_RequestItem(O_SHOTGUN_ITEM) > 0;
+@@ -828,7 +828,7 @@ void Savegame_ApplyLogicToCurrentInfo(const GF_LEVEL *const level)
+         resume->small_medipacks = 0;
+         resume->large_medipacks = 0;
+         resume->flares = 0;
+-        resume->pistol_ammo = 1000;
++        resume->pistol_ammo = Gun_GetAmmoInitialQuantity(LGT_PISTOLS);
+         resume->shotgun_ammo = 0;
+         resume->magnum_ammo = 0;
+         resume->autos_ammo = 0;
+diff --git a/src/trx/game/ui/elements/ammo_label.c b/src/trx/game/ui/elements/ammo_label.c
+index 29110c9..2a2b69d 100644
+--- a/src/trx/game/ui/elements/ammo_label.c
++++ b/src/trx/game/ui/elements/ammo_label.c
+@@ -30,7 +30,8 @@ bool UI_AmmoLabel(void)
+ 
+         switch (lara->gun_type) {
+         case LGT_PISTOLS:
+-            return false;
++            ammo = lara->pistol_ammo.ammo;
++            break;
+         case LGT_SHOTGUN:
+             ammo = lara->shotgun_ammo.ammo / Gun_GetAmmoClipCount(LGT_SHOTGUN);
+             if (use_icon) {

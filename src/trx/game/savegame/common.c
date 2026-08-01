@@ -465,7 +465,7 @@ void Savegame_Init(void)
         resume_info->lara_hitpoints = LARA_MAX_HITPOINTS;
         resume_info->flags.available = true;
         resume_info->flags.has_pistols = true;
-        resume_info->pistol_ammo = 1000;
+        resume_info->pistol_ammo = Gun_GetAmmoInitialQuantity(LGT_PISTOLS);
         resume_info->gun_status = LGS_ARMLESS;
         resume_info->equipped_gun_type = LGT_PISTOLS;
         resume_info->holsters_gun_type = LGT_PISTOLS;
@@ -683,7 +683,7 @@ void Savegame_PersistGameToCurrentInfo(const GF_LEVEL *const level)
     resume->small_medipacks = Inv_RequestItem(O_SMALL_MEDIPACK_ITEM);
     resume->large_medipacks = Inv_RequestItem(O_LARGE_MEDIPACK_ITEM);
 
-    resume->pistol_ammo = 1000;
+    resume->pistol_ammo = lara->pistol_ammo.ammo;
     resume->flags.has_pistols = Inv_RequestItem(O_PISTOL_ITEM) > 0;
 
     resume->flags.has_shotgun = Inv_RequestItem(O_SHOTGUN_ITEM) > 0;
@@ -828,7 +828,7 @@ void Savegame_ApplyLogicToCurrentInfo(const GF_LEVEL *const level)
         resume->small_medipacks = 0;
         resume->large_medipacks = 0;
         resume->flares = 0;
-        resume->pistol_ammo = 1000;
+        resume->pistol_ammo = Gun_GetAmmoInitialQuantity(LGT_PISTOLS);
         resume->shotgun_ammo = 0;
         resume->magnum_ammo = 0;
         resume->autos_ammo = 0;

@@ -98,6 +98,9 @@ static void M_RingNotActive(
     const int32_t qty = Inv_RequestItem(inv_item->object_id);
 
     switch (inv_item->object_id) {
+    case O_PISTOL_OPTION:
+        M_ShowAmmoQuantity("%5d", lara->pistol_ammo.ammo);
+        break;
     case O_SHOTGUN_OPTION:
         M_ShowAmmoQuantity(
             g_TRVersion == 1 ? "%5d \\{ammo shotgun}" : "%5d",
@@ -135,6 +138,7 @@ static void M_RingNotActive(
         M_ShowAmmoQuantity("%5d", lara->rocket_ammo.ammo);
         break;
 
+    case O_PISTOL_AMMO_OPTION:
     case O_SHOTGUN_AMMO_OPTION:
     case O_MAGNUM_AMMO_OPTION:
     case O_AUTOS_AMMO_OPTION:

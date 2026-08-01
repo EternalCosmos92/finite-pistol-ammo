@@ -1,0 +1,96 @@
+TRX finite pistol ammunition modification
+=========================================
+
+Input source
+------------
+Uploaded source archive: TRX-latest.zip
+The archive does not contain Git metadata, so tools/get_version reports "?".
+
+Implemented behavior
+--------------------
+- Lara's pistols now use finite ammunition.
+- New games start with 30 pistol bullets.
+- The configured pistol-ammo pickup quantity is 30 bullets.
+- Each pistol hand consumes one bullet when it fires. A normal two-hand volley
+  therefore consumes two bullets.
+- Pistol ammunition is shown on the HUD and in the inventory ring.
+- Pistol ammunition is saved and restored across saves and level transitions.
+- Game-flow inventory additions and secret rewards now handle pistol weapons
+  and pistol ammunition through the same generic weapon/ammo path as other guns.
+- Picking up the pistols grants their configured initial ammunition and replaces
+  later pistol pickups with pistol-ammo pickups.
+- When another weapon becomes empty, TRX falls back to the pistols only when
+  Lara owns them and has pistol ammunition; otherwise she holsters her weapons.
+- New Game Plus remains unlimited.
+- The armed snowmobile remains unlimited and does not consume or overwrite
+  Lara's pistol-ammo counter, despite sharing that ammo record internally.
+- No level pickup placements were added or changed.
+
+Configuration files
+-------------------
+The pistol initial and pickup quantities were set to 30 in the TR1, TR2, TR3,
+and TR4 weapon configurations present in this source tree. The Tomb Editor
+custom-game paths are relative links to the same TR1-TR3 configuration files,
+so they inherit the same values.
+
+Changed source files
+--------------------
+src/trx/game/game_flow/inventory.c
+src/trx/game/gun/control.c
+src/trx/game/inventory.c
+src/trx/game/inventory_ring/control.c
+src/trx/game/lara/common.c
+src/trx/game/savegame/common.c
+src/trx/game/ui/elements/ammo_label.c
+
+data/trx/ship/games/tr1/weapons.json5
+data/trx/ship/games/tr2/weapons.json5
+data/trx/ship/games/tr3/weapons.json5
+data/trx/ship/games/tr4/weapons.json5
+
+Validation completed
+--------------------
+- All seven changed C translation units compiled successfully into ELF object
+  files with Clang 17 using C2x mode.
+- Minimal declarations were supplied only for external SDL/OpenGL headers that
+  are absent from this sandbox. No project functions or modified TRX logic were
+  stubbed.
+- The only compiler warning is pre-existing in
+  src/trx/game/stats/types.h:57 ("declaration does not declare anything").
+- All pistol weapon configurations were checked and contain initial_qty=30 and
+  pickup_qty=30.
+- The included patch passes `git apply --check` against the untouched uploaded
+  source, and the patched files compare byte-for-byte with the packaged source.
+
+Why there is no final executable in this package
+------------------------------------------------
+A full TRX link/package build could not be completed in this sandbox because:
+- Meson is not installed.
+- SDL2, GLEW, FFmpeg, Lua, uthash, and OpenGL development headers/pkg-config
+  files are not installed.
+- Docker is unavailable.
+- Network/DNS access is blocked, so the missing build dependencies and TRX
+  build image cannot be downloaded.
+
+The code changes themselves compile, but a final Windows or Linux executable
+requires the project's complete build environment.
+
+Normal local build commands
+---------------------------
+From the modified source directory, with Docker and `just` installed:
+
+Windows release:
+    just trx-build-win release
+
+Linux release:
+    just trx-build-linux release
+
+Existing-save note
+
+------------------
+New games start at 30 bullets. Existing saves preserve the pistol-ammo value
+already stored in the save. Therefore, an old save containing the previous
+999/1000-style value will retain that large amount rather than being silently
+clamped.
+
+
